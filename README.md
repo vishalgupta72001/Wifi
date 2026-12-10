@@ -58,6 +58,35 @@ python3 -m wifiaudit wordlist --seed Alice --seed Fluffy --seed 1998 \
 ```
 Then crack your own handshake with it (below). If your password shows up — change it.
 
+The `audit` report now also prints the **attack pipeline** — the ordered list
+of attacks a real cracker runs (known-password → mutated → targeted → brute
+force) and which stage would crack your password. Pass `--seed` facts to test
+the targeted stage:
+```bash
+python3 -m wifiaudit audit --seed Alice --seed 1998
+```
+
+### `scan` — list nearby networks: encryption type + WPS status *(needs hardware)*
+```bash
+sudo python3 -m wifiaudit scan --interface wlan0mon        # airodump-ng view
+sudo python3 -m wifiaudit scan --interface wlan0mon --wps  # which APs have WPS on
+```
+
+### `wps` — test your router's WPS (a password-independent weakness) *(needs hardware)*
+WPS lets a router hand over the WiFi key via an 8-digit PIN that's often
+brute-forceable in hours — or seconds with Pixie-Dust — *no matter how strong
+your password is*. If this cracks your AP, disable WPS.
+```bash
+sudo python3 -m wifiaudit wps --interface wlan0mon \
+    --bssid AA:BB:CC:DD:EE:FF --channel 6 --essid MyHomeWiFi
+```
+
+### `pmkid` — clientless capture (no device need be connected) *(needs hardware)*
+```bash
+sudo python3 -m wifiaudit pmkid --interface wlan0mon --out mypmkid
+# then: python3 -m wifiaudit crack --backend hashcat --capture mypmkid.pcapng --wordlist rockyou.txt
+```
+
 ### `capture` — grab a handshake from your own AP *(needs hardware + root)*
 ```bash
 sudo python3 -m wifiaudit capture --interface wlan0mon \
@@ -73,6 +102,10 @@ python3 -m wifiaudit crack --backend aircrack \
 # GPU, with mutation rules (auto-converts .cap → hashcat mode 22000)
 python3 -m wifiaudit crack --backend hashcat \
     --capture handshake-01.cap --wordlist rockyou.txt --rules best64.rule
+
+# Brute force (mask) — e.g. prove an all-8-digit password falls fast
+python3 -m wifiaudit crack --backend hashcat \
+    --capture handshake-01.cap --mask "?d?d?d?d?d?d?d?d"
 ```
 
 ## The end-to-end self-test

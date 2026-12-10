@@ -111,3 +111,48 @@ def test_existing_file_checks_presence(tmp_path):
     assert validate.validate_existing_file(str(f)) == str(f)
     with pytest.raises(ValidationError):
         validate.validate_existing_file(str(tmp_path / "nope.cap"))
+
+
+# --- attack plan + new crack modes ---
+
+from wifiaudit import attacks
+from wifiaudit import crack as crackmod
+
+
+def test_attack_plan_common_password_hits_stage1():
+    stages = attacks.build_attack_plan("password")
+    assert stages[0].succeeds  # known-password wordlist
+
+
+def test_attack_plan_mutated_word_hits_stage2():
+    stages = attacks.build_attack_plan("Password123!")
+    assert stages[1].succeeds  # mutated wordlist
+
+
+def test_attack_plan_targeted_seed_hits_stage3():
+    stages = attacks.build_attack_plan("fluffy_oak_7781", seeds=["fluffy"])
+    assert stages[2].succeeds
+
+
+def test_attack_plan_strong_only_bruteforce():
+    stages = attacks.build_attack_plan("7xQ!tv9Lm#2Zr8wK")
+    assert not any(st.succeeds for st in stages[:3])
+    assert stages[3].succeeds  # brute force always eventually "succeeds"
+
+
+def test_summary_mentions_verdict():
+    out = attacks.summarize_plan("password")
+    assert "VERDICT" in out and "stage 1" in out
+
+
+def test_mask_validation():
+    assert crackmod.validate_mask("?d?d?d?d?d?d?d?d")
+    assert crackmod.validate_mask("?l?l?l?u?d?d")
+    assert not crackmod.validate_mask("")
+    assert not crackmod.validate_mask("?d; rm -rf /")
+
+
+def test_hashcat_mask_command_shape():
+    cmd = crackmod.build_hashcat_mask_command("h.hc22000", "?d?d?d?d?d?d?d?d")
+    assert cmd[:4] == ["hashcat", "-m", "22000", "-a"]
+    assert cmd[4] == "3"
