@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="description" content="Audit how crackable your own WiFi password is — on your phone.">
+<link rel="manifest" href="manifest.webmanifest">
+<title>WiFi Audit</title>
+<style>
+  :root{
+    --bg:#0b1220; --card:#121c2e; --card2:#0e1726; --fg:#e8eef7; --muted:#8aa0bd;
+    --accent:#4f8cff; --line:#223049; --bad:#f46d43; --good:#66bd63; --crit:#d73027;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    background:var(--bg);color:var(--fg);-webkit-text-size-adjust:100%;
+    padding-bottom:env(safe-area-inset-bottom)}
+  header{padding:18px 16px calc(18px + env(safe-area-inset-top));padding-top:calc(18px + env(safe-area-inset-top));
+    background:linear-gradient(135deg,#16233a,#0b1220);border-bottom:1px solid var(--line)}
+  header h1{margin:0;font-size:20px;letter-spacing:.3px}
+  header p{margin:4px 0 0;color:var(--muted);font-size:13px}
+  main{max-width:640px;margin:0 auto;padding:16px}
+  .tabs{display:flex;gap:6px;margin:0 0 16px}
+  .tab{flex:1;padding:10px;text-align:center;background:var(--card2);border:1px solid var(--line);
+    border-radius:10px;color:var(--muted);font-size:13px;font-weight:600;cursor:pointer}
+  .tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .panel{display:none}.panel.active{display:block}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+  label{display:block;font-size:13px;color:var(--muted);margin:0 0 6px}
+  .pwrow{display:flex;gap:8px}
+  input[type=text],input[type=password],textarea{width:100%;padding:13px;font-size:16px;
+    background:var(--card2);border:1px solid var(--line);border-radius:10px;color:var(--fg)}
+  textarea{min-height:76px;resize:vertical;font-family:inherit}
+  .wlout{min-height:200px;font-family:ui-monospace,Menlo,monospace;font-size:12px;white-space:pre}
+  button{padding:12px 14px;font-size:15px;font-weight:600;background:var(--accent);color:#fff;
+    border:none;border-radius:10px;cursor:pointer}
+  #toggleShow{background:var(--card2);color:var(--muted);border:1px solid var(--line);white-space:nowrap}
+  .muted{color:var(--muted);font-size:13px}
+  .grade{width:64px;height:64px;border-radius:14px;display:flex;align-items:center;justify-content:center;
+    font-size:34px;font-weight:800;color:#fff;margin:0 0 14px}
+  .stat{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .stat span{color:var(--muted)}
+  h3{font-size:14px;margin:18px 0 8px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+  ul,ol{margin:0;padding-left:0;list-style:none}
+  ul.times li{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+  ul.times span{color:var(--muted)}
+  ul.findings li{padding:10px 12px;margin-bottom:8px;border-radius:9px;font-size:13.5px;line-height:1.45;
+    background:var(--card2);border-left:4px solid var(--muted)}
+  ul.findings li.critical{border-left-color:var(--crit)}
+  ul.findings li.warning{border-left-color:var(--bad)}
+  .ok{color:var(--good);font-size:14px}
+  ol.stages li{padding:11px 12px;margin-bottom:8px;border-radius:9px;background:var(--card2);
+    font-size:13.5px;line-height:1.5;border-left:4px solid var(--good)}
+  ol.stages li.hit{border-left-color:var(--bad)}
+  ol.stages li b{font-size:11px;letter-spacing:.5px}
+  ol.stages li.hit b{color:var(--bad)}ol.stages li.miss b{color:var(--good)}
+  .verdict{padding:12px;border-radius:10px;font-size:14px;font-weight:600;margin-top:12px}
+  .verdict.bad{background:rgba(244,109,67,.15);color:#ffb499;border:1px solid var(--bad)}
+  .verdict.good{background:rgba(102,189,99,.15);color:#b6e3b3;border:1px solid var(--good)}
+  .row{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--muted)}
+  .banner{background:rgba(79,140,255,.12);border:1px solid var(--accent);border-radius:10px;
+    padding:11px 13px;font-size:12.5px;color:#bcd3ff;line-height:1.5;margin-bottom:14px}
+  .explain h4{margin:16px 0 6px;font-size:15px}
+  .explain p,.explain li{font-size:13.5px;line-height:1.6;color:#cdd9ea}
+  .explain ol{list-style:decimal;padding-left:20px}
+  .warn{font-size:11px;color:var(--muted);text-align:center;padding:16px 8px 24px;line-height:1.5}
+</style>
+</head>
+<body>
+<header>
+  <h1>🛜 WiFi Password Audit</h1>
+  <p>Test how crackable your own WiFi password is. Nothing leaves your phone.</p>
+</header>
+<main>
+  <div class="tabs">
+    <div class="tab active" data-tab="audit">Audit</div>
+    <div class="tab" data-tab="wordlist">Wordlist</div>
+    <div class="tab" data-tab="learn">How it works</div>
+  </div>
+
+  <!-- AUDIT -->
+  <section class="panel active" id="panel-audit">
+    <div class="banner">🔒 Your password is analysed entirely on this device — it is never sent anywhere, stored, or typed into history.</div>
+    <div class="card">
+      <label for="pw">Your WiFi passphrase</label>
+      <div class="pwrow">
+        <input type="password" id="pw" placeholder="type to analyse…" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button id="toggleShow">Show</button>
+      </div>
+      <label for="seeds" style="margin-top:12px">Optional: facts about you (name, street, pet, birth year — comma or line separated)</label>
+      <textarea id="seeds" placeholder="Alice, Oak Street, Fluffy, 1998" autocapitalize="off" spellcheck="false"></textarea>
+      <p class="muted" style="margin-top:8px">These let the audit test the <i>targeted</i> attack — guesses built from your own details.</p>
+    </div>
+    <div class="card" id="auditResult"><p class="muted">Enter a passphrase above to see its grade, estimated crack time, and the attacks that would break it.</p></div>
+  </section>
+
+  <!-- WORDLIST -->
+  <section class="panel" id="panel-wordlist">
+    <div class="card">
+      <label for="wlSeeds">Facts about you / your household</label>
+      <textarea id="wlSeeds" placeholder="Alice, Bob, Oak Street, Fluffy, 1998, Springfield, Netgear" autocapitalize="off" spellcheck="false"></textarea>
+      <div class="row"><input type="checkbox" id="wlLeet" checked><label for="wlLeet" style="margin:0">Include l33t variants (a→@, e→3, o→0…)</label></div>
+      <button id="wlGen" style="margin-top:12px;width:100%">Generate targeted wordlist</button>
+      <p class="muted" style="margin-top:10px">This shows the exact guesses an attacker builds from public facts about you. If your password is anywhere in this list — change it.</p>
+    </div>
+    <div class="card" id="wlResult"><p class="muted">Generate a list to preview it.</p></div>
+  </section>
+
+  <!-- LEARN -->
+  <section class="panel explain" id="panel-learn">
+    <div class="card">
+      <h4>How someone cracks WiFi (WPA2/WPA3)</h4>
+      <p>Modern WiFi isn't broken by guessing at the router live — it rate-limits that. The real attack is <b>offline</b>:</p>
+      <ol>
+        <li><b>Get in range.</b> A laptop and a cheap USB WiFi adapter near your home.</li>
+        <li><b>Capture the handshake.</b> When a device connects, the router exchanges a value derived from your password. The attacker sniffs it from the air — or grabs a “PMKID” with no device connected.</li>
+        <li><b>Crack it offline at full speed.</b> They guess on their own GPU: leaked-password lists first, then mutations (<code>Password→P@ssw0rd!</code>), then a list built from <i>your</i> facts, and only last, raw brute force.</li>
+      </ol>
+      <h4>What actually keeps you safe</h4>
+      <ul>
+        <li>📏 <b>Length.</b> Each extra random character multiplies the work ~70×.</li>
+        <li>🎲 <b>Unpredictability.</b> If it's in a wordlist or built from your facts, length barely helps.</li>
+        <li>🛡️ Use a <b>4–5 random-word</b> passphrase or 15+ random characters.</li>
+        <li>📶 Turn on <b>WPA3</b> if your router supports it; <b>disable WPS</b> (an 8-digit PIN that bypasses your password entirely).</li>
+      </ul>
+      <h4>Why this app can't capture or crack live</h4>
+      <p>Phones can't do the capture step — iOS blocks raw WiFi access and stock Android has no monitor mode. The actual capture/crack tools (<code>aircrack-ng</code>, <code>hashcat</code>, <code>reaver</code>) run on a laptop. This app does the part that matters for <i>you</i>: judging whether your password would survive that crack.</p>
+    </div>
+  </section>
+
+  <p class="warn">For auditing networks you own or are authorised to test.<br>No data leaves your device. Open-source: part of the <b>wifiaudit</b> toolkit.</p>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "WiFi Password Audit",
+  "short_name": "WiFi Audit",
+  "description": "Audit how crackable your own WiFi password is. Nothing leaves your device.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
