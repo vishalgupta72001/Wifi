@@ -3,8 +3,12 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import pytest
+
 from wifiaudit.strength import audit_passphrase
 from wifiaudit import wordlist
+from wifiaudit import validate
+from wifiaudit.validate import ValidationError
 
 
 def test_weak_common_password_is_critical():
@@ -59,3 +63,51 @@ def test_wordlist_dedupes_and_sorts():
     cands = wordlist.generate(["Home", "home", "HOME"])
     assert cands == sorted(cands)
     assert len(cands) == len(set(cands))
+
+
+# --- input validation / hardening ---
+
+def test_bssid_accepts_valid_and_uppercases():
+    assert validate.validate_bssid("aa:bb:cc:dd:ee:ff") == "AA:BB:CC:DD:EE:FF"
+
+
+@pytest.mark.parametrize("bad", [
+    "", "not-a-mac", "AA:BB:CC:DD:EE",
+    "AA:BB:CC:DD:EE:FF:00", "GG:BB:CC:DD:EE:FF",
+    "AA:BB:CC:DD:EE:FF; rm -rf /",
+])
+def test_bssid_rejects_bad(bad):
+    with pytest.raises(ValidationError):
+        validate.validate_bssid(bad)
+
+
+def test_channel_valid_and_range():
+    assert validate.validate_channel("6") == "6"
+    with pytest.raises(ValidationError):
+        validate.validate_channel("0")
+    with pytest.raises(ValidationError):
+        validate.validate_channel("abc")
+    with pytest.raises(ValidationError):
+        validate.validate_channel("999")
+
+
+def test_interface_rejects_injection_chars():
+    assert validate.validate_interface("wlan0mon") == "wlan0mon"
+    for bad in ["wlan0; reboot", "a b", "", "x" * 20, "$(id)"]:
+        with pytest.raises(ValidationError):
+            validate.validate_interface(bad)
+
+
+def test_output_prefix_blocks_path_traversal():
+    assert validate.validate_output_prefix("handshake") == "handshake"
+    for bad in ["../etc/passwd", "/abs/path", "a/b", "-rf", "..", ""]:
+        with pytest.raises(ValidationError):
+            validate.validate_output_prefix(bad)
+
+
+def test_existing_file_checks_presence(tmp_path):
+    f = tmp_path / "cap.cap"
+    f.write_text("x")
+    assert validate.validate_existing_file(str(f)) == str(f)
+    with pytest.raises(ValidationError):
+        validate.validate_existing_file(str(tmp_path / "nope.cap"))

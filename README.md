@@ -92,6 +92,16 @@ python3 -m wifiaudit crack --backend hashcat \
 - Prefer a 4–5 *random* word passphrase or 15+ random characters.
 - Turn on **WPA3** if your router supports it (it resists offline cracking); disable **WPS**.
 
+## Security of the tool itself
+
+This is a local, dependency-free CLI with no server or network listener, so it
+has a deliberately tiny attack surface. All inputs are allowlist-validated,
+subprocess calls use argument lists (no shell — injection-proof), and your
+passphrase is read via a hidden prompt and never written to disk. See
+[SECURITY.md](SECURITY.md) for the full threat model — including the honest
+caveat that *no* software is "unhackable," and that your WiFi's safety depends
+on your password, which is exactly what `audit` measures.
+
 ## Running the tests
 
 ```bash

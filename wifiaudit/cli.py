@@ -19,6 +19,7 @@ import sys
 
 from . import capture as capture_mod
 from . import crack as crack_mod
+from . import validate
 from . import wordlist as wordlist_mod
 from .strength import audit_passphrase, format_report
 
@@ -79,14 +80,26 @@ def cmd_explain(args) -> int:
 
 
 def cmd_audit(args) -> int:
+    # Prefer the hidden prompt: passing a secret as a CLI argument leaks it
+    # into shell history and the process list (visible to other users via ps).
     passphrase = args.passphrase
-    if not passphrase:
+    if passphrase:
+        print("  note: passing the passphrase as an argument exposes it in\n"
+              "  shell history and 'ps'. Prefer running 'audit' with no\n"
+              "  argument to be prompted securely.", file=sys.stderr)
+    else:
         passphrase = getpass.getpass("Enter passphrase to audit (hidden): ")
     if not passphrase:
         print("No passphrase provided.", file=sys.stderr)
         return 2
-    result = audit_passphrase(passphrase)
-    print(format_report(passphrase, result, show_secret=args.show))
+    try:
+        result = audit_passphrase(passphrase)
+        print(format_report(passphrase, result, show_secret=args.show))
+    finally:
+        # Best-effort scrub of the local reference. Python strings are
+        # immutable so this can't wipe the backing memory, but it drops our
+        # handle promptly and keeps the secret out of any later frame.
+        del passphrase
     return 0
 
 
@@ -117,25 +130,40 @@ def cmd_wordlist(args) -> int:
 
 
 def cmd_capture(args) -> int:
+    try:
+        interface = validate.validate_interface(args.interface)
+        bssid = validate.validate_bssid(args.bssid)
+        channel = validate.validate_channel(args.channel)
+        out_prefix = validate.validate_output_prefix(args.out_prefix)
+    except validate.ValidationError as e:
+        print(f"Input error: {e}", file=sys.stderr)
+        return 2
+
     missing = capture_mod.check_tools()
     if missing:
         print("Missing required tools: " + ", ".join(missing), file=sys.stderr)
         print("Install the aircrack-ng suite on a machine with a WiFi adapter.",
               file=sys.stderr)
         return 127
-    if not capture_mod.confirm_ownership(args.bssid, args.essid, args.yes):
+    if not capture_mod.confirm_ownership(bssid, args.essid, args.yes):
         print("Ownership not confirmed. Aborting.", file=sys.stderr)
         return 1
-    cmd = capture_mod.build_capture_command(
-        args.interface, args.bssid, args.channel, args.out_prefix
-    )
+    cmd = capture_mod.build_capture_command(interface, bssid, channel, out_prefix)
     return capture_mod.run(cmd)
 
 
 def cmd_crack(args) -> int:
+    try:
+        capture_file = validate.validate_existing_file(args.capture, "capture")
+        wordlist_file = validate.validate_existing_file(args.wordlist, "wordlist")
+        bssid = validate.validate_bssid(args.bssid) if args.bssid else ""
+        rules = validate.validate_existing_file(args.rules, "rules") if args.rules else ""
+    except validate.ValidationError as e:
+        print(f"Input error: {e}", file=sys.stderr)
+        return 2
     return crack_mod.crack(
-        args.backend, args.capture, args.wordlist,
-        bssid=args.bssid, rules=args.rules,
+        args.backend, capture_file, wordlist_file,
+        bssid=bssid, rules=rules,
     )
 
 
