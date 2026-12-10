@@ -1,0 +1,5 @@
+# Analysis commands (explain, audit, wordlist) use only the Python standard
+# library -- no pip dependencies.
+#
+# For development/testing:
+pytest>=7.0
